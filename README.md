@@ -1,6 +1,25 @@
 # TV Multiview
 
+[![Checks](https://github.com/amogh-rathnam/tv-multiview/actions/workflows/ci.yml/badge.svg)](https://github.com/amogh-rathnam/tv-multiview/actions/workflows/ci.yml)
+
 Watch up to four HLS feeds on one Fire TV. A Mac decodes the feeds independently, tiles them into a single 1080p stream, and sends it to a lightweight Android receiver. The remote selects a pane for audio, replaces a feed, or expands a pane to fullscreen.
+
+![A frame rendered by the Multiview pipeline from four generated HLS feeds](docs/compositor-preview.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Feeds["Operator-configured HLS feeds"] --> Decode["One FFmpeg decoder per feed"]
+    Decode --> Layout["NumPy frame compositor"]
+    Layout --> Encode["VideoToolbox H.264 and AAC encoding"]
+    Encode --> Player["Fire TV Android receiver"]
+    Remote["D-pad and remote"] --> Player
+    Player --> Control["Authenticated controller"]
+    Control --> Layout
+```
+
+Each decoder keeps its latest usable frame while reconnecting. The compositor writes a fixed-rate output and the receiver plays one HLS stream. Switching audio or replacing a feed at the same layout size preserves the active stream.
 
 ## Set up the Mac
 
@@ -31,6 +50,16 @@ Enable ADB debugging and approve the connection on the TV first. If the Mac is c
 
 ```sh
 .venv/bin/python -m unittest discover -s backend -p 'test_*.py'
+.venv/bin/python scripts/smoke_hls.py
 ```
 
+The smoke test generates four local HLS feeds, checks pairing requirements, and verifies that frames from all four feed decoders enter the composed stream.
+
 The original prototype was exercised on a Hisense Fire TV. The public release loads sources from a local catalog. Hardware playback also depends on the source feeds and local network.
+
+
+## APK builds
+
+GitHub Actions builds and signature-checks the debug APK using standard Android SDK tooling. Download the APK from the workflow run artifacts. For repeat installs using the same signature, build locally and keep the generated keystore.
+
+Local builds can also use JDK 21 and an existing Android SDK with Platform 34 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK path and run `bash build.sh`.
