@@ -1,0 +1,9 @@
+build/
+*.keystore
+__pycache__/
+backend/runtime/
+
+tools/
+.venv/
+backend/channels.json
+.DS_Store
